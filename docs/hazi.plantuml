@@ -1,0 +1,871 @@
+@startuml
+
+!theme plain
+top to bottom direction
+skinparam linetype ortho
+
+class AlternativeOnlyDialog {
+  - selectedRecipe: Recipe
+  - buildUi(Catalog, Item, IconCacheService): void
+  - escapeHtml(String): String
+  - formatAmounts(Catalog, List<ItemAmount>): String
+   selectedRecipe: Recipe
+}
+class AlternativeRecipeAndAutoTest {
+  ~ autoModeMaximizesOutputAcrossAlternativeRecipes(): void
+  ~ defaultModeWarnsAndAllowsAbortOrContinueWhenOnlyAlternativeExists(): void
+  ~ defaultModePromptsWhenMultipleOriginalRecipesExist(): void
+}
+class AutoOptimizer {
+  - evaluateLeafAssignment(Catalog, ProductionPlanConfig, UUID, Map<UUID, Double>, Map<UUID, Double>, Map<UUID, Recipe>, Set<UUID>, SearchState): void
+  - dfs(Catalog, ProductionPlanConfig, UUID, Map<UUID, Double>, Map<UUID, Double>, Map<UUID, List<Recipe>>, List<UUID>, int, Map<UUID, Recipe>, Set<UUID>, SearchState): void
+  - generateRecyclingCandidates(ProductionPlanConfig, Set<UUID>): List<Map<UUID, Boolean>>
+  + optimize(Catalog, ProductionPlanConfig): ProductionPlanResult
+  - computeCraftableItems(Catalog, Set<UUID>): Set<UUID>
+}
+class ByproductAnalysisResult {
+  - effectiveRecycling: Map<UUID, Boolean>
+  - recyclableByproductIds: Set<UUID>
+  - byproductOutputSurplus: Map<UUID, Double>
+  - netExternalInputRequired: Map<UUID, Double>
+  - notices: List<SolverNotice>
+   notices: List<SolverNotice>
+   effectiveRecycling: Map<UUID, Boolean>
+   recyclableByproductIds: Set<UUID>
+   byproductOutputSurplus: Map<UUID, Double>
+   netExternalInputRequired: Map<UUID, Double>
+}
+class ByproductAnalyzer {
+  + analyze(Catalog, List<Recipe>, Map<UUID, Double>, Set<UUID>, Map<UUID, Double>, Map<UUID, Boolean>): ByproductAnalysisResult
+  - cycleHasExternalOrBaseInput(UUID, List<Recipe>, Map<UUID, Double>, Map<UUID, Double>, Map<UUID, Boolean>): boolean
+  + findRecyclableByproducts(List<Recipe>): Set<UUID>
+}
+enum CalculationMode << enumeration >> {
+  - displayName: String
+  + toString(): String
+  + valueOf(String): CalculationMode
+  + values(): CalculationMode[]
+   displayName: String
+}
+class Catalog {
+  - name: String
+  + findMachine(UUID): Optional<Machine>
+  + addAllItems(Collection<Item>): void
+  + addAllRecipes(Collection<Recipe>): void
+  + findItem(UUID): Optional<Item>
+  + getRecipesProducing(UUID): List<Recipe>
+  + putItem(Item): void
+  + removeRecipe(UUID): void
+  + findRecipe(UUID): Optional<Recipe>
+  + removeItem(UUID): void
+  + putRecipe(Recipe): void
+  + getCompatibleMachines(Recipe): List<Machine>
+  + clear(): void
+   plainItems: List<Item>
+   name: String
+   allItems: List<Item>
+   recipes: List<Recipe>
+   machineTypes: Set<String>
+   machines: List<Machine>
+}
+class CatalogAdapter {
+  + serialize(Catalog, Type, JsonSerializationContext): JsonElement
+  + deserialize(JsonElement, Type, JsonDeserializationContext): Catalog
+}
+class CatalogRepository {
+  + load(Path): Catalog
+  + loadDefaultPreset(): Catalog
+  + loadFromResource(String): Catalog
+  + save(Catalog, Path): void
+}
+class CatalogService {
+  - catalog: Catalog
+  + updateRecipe(UUID, String, double, String, boolean, List<RecipeMachineSpec>, List<ItemAmount>, List<ItemAmount>, List<ItemAmount>): void
+  + deleteItem(UUID): void
+  + validateRecipe(Recipe): void
+  - validateItemFields(String): void
+  - findRecipesLeftWithoutMachinesIfRemoved(Machine): List<String>
+  - validateMachineFields(String, String, double): void
+  + updateMachine(UUID, String, String, String, double): void
+  + createRecipe(String, double, String, boolean, List<RecipeMachineSpec>, List<ItemAmount>, List<ItemAmount>, List<ItemAmount>): Recipe
+  - findRecipesReferencingItem(UUID): List<String>
+  + deleteMachine(UUID): void
+  + createMachine(String, String, String, double): Machine
+  + createItem(String, String): Item
+  + updateItem(UUID, String, String): void
+  - validateItemAmounts(List<ItemAmount>, String, boolean): void
+  - applyDefaultRecipeImage(Recipe): void
+  + deleteRecipe(UUID): void
+   catalog: Catalog
+}
+class CatalogServiceTest {
+  ~ blocksMachineDeletionWhenExplicitlyReferencedOrLastForType(): void
+  ~ blocksItemDeletionWhenReferencedByRecipe(): void
+  ~ machineCanBeCraftedAsRecipeOutputAndCannotBeDeletedWhileReferenced(): void
+}
+class DependencyTreeModel {
+  + build(Catalog, ProductionPlanResult, TimeUnit): DefaultTreeModel
+  - buildRecipeBranch(Catalog, ProductionPlanResult, Map<UUID, ProductionNode>, Set<UUID>, Set<UUID>, ProductionNode, double, TimeUnit, Set<UUID>): DefaultMutableTreeNode
+  + formatRate(double, TimeUnit): String
+}
+enum EdgeType << enumeration >> {
+  - label: String
+  + toString(): String
+  + values(): EdgeType[]
+  + valueOf(String): EdgeType
+   label: String
+}
+class EdgesTableModel {
+  - displayUnit: TimeUnit
+  + setData(ProductionPlanResult, TimeUnit): void
+  + getColumnName(int): String
+  + getValueAt(int, int): Object
+   rowCount: int
+   displayUnit: TimeUnit
+   columnCount: int
+}
+class ErrorDialogHelper {
+  + showInfo(Component, String, String): void
+  + showWarning(Component, String, String): void
+  - wrapMessage(String): String
+  + confirm(Component, String, String): boolean
+  + showError(Component, String, String): void
+}
+class FlowEdge {
+  - targetRecipeId: UUID
+  - itemName: String
+  - targetLabel: String
+  - itemId: UUID
+  - sourceRecipeId: UUID
+  - ratePerSecond: double
+  - sourceLabel: String
+  - type: EdgeType
+   itemName: String
+   sourceLabel: String
+   targetLabel: String
+   targetRecipeId: UUID
+   itemId: UUID
+   ratePerSecond: double
+   sourceRecipeId: UUID
+   type: EdgeType
+   recursive: boolean
+}
+class GsonFactory {
+  + createGson(): Gson
+}
+class IconCacheService {
+  - createPlaceholder(int): ImageIcon
+  + getIcon(String, Runnable): Icon
+  + getIcon(String, int, Runnable): Icon
+  - loadAndScale(String, int): ImageIcon
+  + shutdown(): void
+}
+class InputSummaryEntry {
+  - itemName: String
+  - suppliedCapPerSecond: Double
+  - bottleneck: boolean
+  - requiredRatePerSecond: double
+  - itemId: UUID
+   itemName: String
+   suppliedCapPerSecond: Double
+   bottleneck: boolean
+   requiredRatePerSecond: double
+   itemId: UUID
+}
+class InstantAdapter {
+  + deserialize(JsonElement, Type, JsonDeserializationContext): Instant
+  + serialize(Instant, Type, JsonSerializationContext): JsonElement
+}
+class Item {
+  - id: UUID
+  - img: String
+  - name: String
+  + toString(): String
+  + hashCode(): int
+  + equals(Object): boolean
+   name: String
+   img: String
+   id: UUID
+}
+class ItemAmount {
+  - id: UUID
+  - piece: double
+  + equals(Object): boolean
+  + hashCode(): int
+   id: UUID
+   piece: double
+}
+class ItemAmountRow
+class ItemAmountTableModel {
+  + setValueAt(Object, int, int): void
+  + getValueAt(int, int): Object
+  + getColumnClass(int): Class<?>
+  + getColumnName(int): String
+  + isCellEditable(int, int): boolean
+   rowCount: int
+   columnCount: int
+}
+class ItemComboBoxRenderer {
+  + getListCellRendererComponent(JList<?>, Object, int, boolean, boolean): Component
+}
+class ItemEditDialog {
+  - confirmed: boolean
+  - updatePreview(): void
+  - chooseFile(): void
+  - onSave(): void
+  - buildUi(): void
+   itemName: String
+   itemImg: String
+   confirmed: boolean
+}
+class ItemManagerPanel {
+  - buildUi(): void
+  - applyFilter(): void
+  - onAdd(): void
+  - onEdit(): void
+  + refresh(): void
+  - onDelete(): void
+   selectedItem: Item
+}
+class ItemTableCellRenderer {
+  + getTableCellRendererComponent(JTable, Object, boolean, boolean, int, int): Component
+}
+class ItemTableModel {
+  + getColumnName(int): String
+  + getColumnClass(int): Class<?>
+  + getValueAt(int, int): Object
+   rowCount: int
+   columnCount: int
+}
+enum Level << enumeration >> {
+  + values(): Level[]
+  + valueOf(String): Level
+}
+class LinearSystemSolver {
+  + solve(double[][], double[]): double[]
+}
+class Machine {
+  - multiplier: double
+  - type: String
+   multiplier: double
+   type: String
+}
+class MachineComboBoxEditor {
+  + getTableCellEditorComponent(JTable, Object, boolean, int, int): Component
+}
+class MachineEditDialog {
+  - confirmed: boolean
+  - chooseFile(): void
+  - buildUi(): void
+  - updatePreview(): void
+  - onSave(): void
+   multiplier: double
+   machineImg: String
+   confirmed: boolean
+   machineName: String
+   machineType: String
+}
+class MachineManagerPanel {
+  - onEdit(): void
+  - onDelete(): void
+  - buildUi(): void
+  + refresh(): void
+  - applyFilter(): void
+  - onAdd(): void
+   selectedMachine: Machine
+}
+class MachineSpecRow
+class MachineSpecTableModel {
+  + getColumnClass(int): Class<?>
+  + getValueAt(int, int): Object
+  + isCellEditable(int, int): boolean
+  + setValueAt(Object, int, int): void
+  + getColumnName(int): String
+   rowCount: int
+   columnCount: int
+}
+class MachineTableModel {
+  + getColumnName(int): String
+  + getValueAt(int, int): Object
+  + getColumnClass(int): Class<?>
+   rowCount: int
+   columnCount: int
+}
+class MachineTargetCellEditor {
+  + getTableCellEditorComponent(JTable, Object, boolean, int, int): Component
+}
+class MachineTotal {
+  - machineId: UUID
+  - ceilCountSum: int
+  - machineName: String
+  - exactCount: double
+   machineId: UUID
+   machineName: String
+   ceilCountSum: int
+   exactCount: double
+}
+class MachineTotalsModel {
+  + getValueAt(int, int): Object
+  + getColumnName(int): String
+   rowCount: int
+   data: List<MachineTotal>
+   columnCount: int
+}
+class Main {
+  + main(String[]): void
+}
+class MainFrame {
+  - confirmDiscardChanges(): boolean
+  - saveCatalog(boolean): void
+  - newCatalog(): void
+  - openCatalog(): void
+  - updateStatusBar(): void
+  - createMenuBar(): JMenuBar
+  - replaceCatalog(Catalog, Path, boolean): void
+  - buildUi(): void
+  - exitApplication(): void
+  - onCatalogModified(): void
+  - loadDefaultCatalog(): void
+}
+class MaxOutputSolverTest {
+  ~ identifiesBottleneckAmongMultipleUserInputs(): void
+  ~ computesMaxOutputWithBottleneckAndCalculatesMissingRequiredInputs(): void
+  ~ throwsErrorWhenNoneOfTheUserInputsAreUsed(): void
+}
+class MultiplierCalculationTest {
+  ~ specificMachineIdOverridesGenericTypeMultiplier(): void
+  ~ timeUnitAndCeilMachineCountHandleEpsilonCleanly(): void
+}
+class OverrideRow
+class OverrideTableModel {
+  + getColumnClass(int): Class<?>
+  + isCellEditable(int, int): boolean
+  + getValueAt(int, int): Object
+  + setValueAt(Object, int, int): void
+  + getColumnName(int): String
+   rowCount: int
+   columnCount: int
+}
+class PersistenceRoundTripTest {
+  ~ catalogPresetAndSaveLoadRoundTrip(): void
+  ~ savedPlanRoundTripAndCatalogValidation(): void
+}
+class PlanConfigPanel {
+  - singleTargetCombo: JComboBox<Item>
+  - machineSelections: Map<UUID, UUID>
+  - inputsTable: JTable
+  - recycledByproducts: Map<UUID, Boolean>
+  - targetsTable: JTable
+  + refreshCatalog(Catalog): void
+  + stopEditing(): void
+  + resetSelections(): void
+  - buildUi(): void
+  + openOverrideDialog(UUID): void
+  + buildConfig(): ProductionPlanConfig
+  - onAddTarget(): void
+  - onModeChanged(): void
+  + setBusy(boolean, Runnable): void
+  - pickNextItem(List<Item>, RateTableModel): Item
+  - updateOverridesSummary(): void
+  - onAddInput(): void
+  + loadConfig(ProductionPlanConfig): void
+  - removeSelectedRow(JTable, RateTableModel): void
+   machineSelections: Map<UUID, UUID>
+   inputsTable: JTable
+   displayUnit: TimeUnit
+   recycledByproducts: Map<UUID, Boolean>
+   singleTargetCombo: JComboBox<Item>
+   targetsTable: JTable
+}
+class PlanRepository {
+  + save(SavedPlan, Path): void
+  + validateAgainstCatalog(SavedPlan, Catalog): List<String>
+  + load(Path): SavedPlan
+}
+class PlanResultPanel {
+  - displayUnit: TimeUnit
+  - refreshViews(): void
+  - wrapSummaryTable(String, JTable): JPanel
+  - onChangeSelectedStepRecipe(): void
+  - collapseAllTreeNodes(): void
+  - expandAllTreeNodes(): void
+  + setResult(Catalog, ProductionPlanResult, TimeUnit): void
+  + clear(): void
+  - buildUi(): void
+   displayUnit: TimeUnit
+}
+class PlannerPanel {
+  - resultPanel: PlanResultPanel
+  - configPanel: PlanConfigPanel
+  - lastSolvedResult: ProductionPlanResult
+  + savePlan(): void
+  - recalculateSilently(Catalog): void
+  - runAutoInBackground(Catalog, ProductionPlanConfig, boolean): void
+  - openRecipeOverrideForItem(UUID): void
+  + refreshCatalog(): void
+  - onDisplayUnitChanged(TimeUnit): void
+  - buildUi(): void
+  + clearResults(): void
+  + calculate(): void
+  + loadPlan(): void
+   lastSolvedResult: ProductionPlanResult
+   resultPanel: PlanResultPanel
+   configPanel: PlanConfigPanel
+}
+class PlannerRefreshTest {
+  ~ newItemsMachinesAndRecipesUpdateSelectorsAndRecalculatePlan(): void
+  ~ rateCellEditorAcceptsBlankWhenAllowedAndRejectsInvalidRates(): void
+  - editorComboContainsItem(JTable, UUID): boolean
+  - comboContainsItem(ComboBoxModel<?>, UUID): boolean
+  ~ singleTargetSelectionAndReloadedItemReferencesArePreservedAcrossRefresh(): void
+}
+class ProductionNode {
+  - originalRecipe: boolean
+  - machineId: UUID
+  - machineName: String
+  - ceilMachineCount: int
+  - inputs: List<RateEntry>
+  - outputs: List<RateEntry>
+  - recipeName: String
+  - byproducts: List<RateEntry>
+  - executionsPerSecond: double
+  - recipeId: UUID
+  - effectiveTimeSeconds: double
+  - exactMachineCount: double
+  + computeCeilMachines(double): int
+   recipeName: String
+   ceilMachineCount: int
+   effectiveTimeSeconds: double
+   originalRecipe: boolean
+   recipeId: UUID
+   byproducts: List<RateEntry>
+   executionsPerSecond: double
+   machineId: UUID
+   machineName: String
+   inputs: List<RateEntry>
+   exactMachineCount: double
+   outputs: List<RateEntry>
+}
+class ProductionPlanConfig {
+  - displayUnit: TimeUnit
+  - recipeOverrides: Map<UUID, UUID>
+  - autoMode: boolean
+  - machineSelections: Map<UUID, UUID>
+  - mode: CalculationMode
+  - recycledByproducts: Map<UUID, Boolean>
+  - inputs: List<RateEntry>
+  - targets: List<RateEntry>
+   targets: List<RateEntry>
+   machineSelections: Map<UUID, UUID>
+   autoMode: boolean
+   displayUnit: TimeUnit
+   inputs: List<RateEntry>
+   recycledByproducts: Map<UUID, Boolean>
+   recipeOverrides: Map<UUID, UUID>
+   mode: CalculationMode
+}
+class ProductionPlanResult {
+  - resolvedMachines: Map<UUID, UUID>
+  - edges: List<FlowEdge>
+  - notices: List<SolverNotice>
+  - resolvedRecycling: Map<UUID, Boolean>
+  - machineTotals: List<MachineTotal>
+  - finalOutputs: List<RateEntry>
+  - recyclableByproductIds: Set<UUID>
+  - resolvedRecipes: Map<UUID, UUID>
+  - nodes: List<ProductionNode>
+  - calculatedMissingInputs: List<RateEntry>
+  - mode: CalculationMode
+  - userInputs: List<InputSummaryEntry>
+  - byproductOutputs: List<RateEntry>
+   userInputs: List<InputSummaryEntry>
+   notices: List<SolverNotice>
+   calculatedMissingInputs: List<RateEntry>
+   resolvedRecycling: Map<UUID, Boolean>
+   resolvedRecipes: Map<UUID, UUID>
+   edges: List<FlowEdge>
+   nodes: List<ProductionNode>
+   mode: CalculationMode
+   byproductOutputs: List<RateEntry>
+   recyclableByproductIds: Set<UUID>
+   finalOutputs: List<RateEntry>
+   resolvedMachines: Map<UUID, UUID>
+   machineTotals: List<MachineTotal>
+}
+class ProductionSolver {
+  ~ solveResolvedGraph(Catalog, ProductionPlanConfig, ResolvedGraph, Map<UUID, Double>, Map<UUID, Double>): ProductionPlanResult
+  - resolveMachineForRecipe(Catalog, ProductionPlanConfig, Recipe): Machine
+  ~ extractUserInputs(Catalog, ProductionPlanConfig): Map<UUID, Double>
+  - validateConfig(Catalog, ProductionPlanConfig): void
+  - solveForDemands(Catalog, ProductionPlanConfig, ResolvedGraph, Map<UUID, Double>, Map<UUID, Double>): ProductionPlanResult
+  - buildResult(Catalog, ProductionPlanConfig, List<Recipe>, Map<UUID, Double>, Map<UUID, Recipe>, Map<UUID, Double>, Map<UUID, Double>, ByproductAnalysisResult): ProductionPlanResult
+  - solveActiveSet(List<Recipe>, Map<UUID, UUID>, Map<UUID, Double>, Map<UUID, Boolean>, Set<UUID>): Map<UUID, Double>
+  ~ extractTargets(Catalog, ProductionPlanConfig): Map<UUID, Double>
+  + solve(Catalog, ProductionPlanConfig, RecipeResolutionCallback): ProductionPlanResult
+  - buildFlowEdges(Catalog, ProductionPlanResult, ByproductAnalysisResult): void
+  - computeNetProduction(UUID, List<Recipe>, Map<UUID, Double>, Map<UUID, Boolean>): double
+}
+class RateCellEditor {
+  + stopCellEditing(): boolean
+  + getTableCellEditorComponent(JTable, Object, boolean, int, int): Component
+   cellEditorValue: Object
+}
+class RateEntry {
+  - itemId: UUID
+  - unit: TimeUnit
+  - rate: Double
+  + hashCode(): int
+  + equals(Object): boolean
+   unit: TimeUnit
+   rate: Double
+   ratePerSecond: Double
+   itemId: UUID
+}
+class RateRow
+class RateSummaryModel {
+  ~ setData(Catalog, List<RateEntry>, List<RateEntry>, TimeUnit): void
+  + getColumnName(int): String
+  + getValueAt(int, int): Object
+   rowCount: int
+   columnCount: int
+}
+class RateTableModel {
+  + getColumnClass(int): Class<?>
+  + getValueAt(int, int): Object
+  + isCellEditable(int, int): boolean
+  + getColumnName(int): String
+  + setValueAt(Object, int, int): void
+   rowCount: int
+   columnCount: int
+}
+class Recipe {
+  - id: UUID
+  - img: String
+  - isOriginal: boolean
+  - machines: List<RecipeMachineSpec>
+  - time: double
+  - inputs: List<ItemAmount>
+  - outputs: List<ItemAmount>
+  - name: String
+  - byproducts: List<ItemAmount>
+  + isCompatibleWith(Machine): boolean
+  + findRecipeMultiplierFor(Machine): OptionalDouble
+  + consumesInput(UUID): boolean
+  + equals(Object): boolean
+  + producesByproduct(UUID): boolean
+  + toString(): String
+  + getEffectiveTime(Machine): double
+  + getInputPiece(UUID): double
+  + getOutputPiece(UUID): double
+  + hashCode(): int
+  + producesOutput(UUID): boolean
+  + getByproductPiece(UUID): double
+   name: String
+   img: String
+   byproducts: List<ItemAmount>
+   machines: List<RecipeMachineSpec>
+   id: UUID
+   inputs: List<ItemAmount>
+   outputs: List<ItemAmount>
+   isOriginal: boolean
+   time: double
+}
+class RecipeCellEditor {
+  + getTableCellEditorComponent(JTable, Object, boolean, int, int): Component
+}
+class RecipeConflictDialog {
+  - selectedRecipe: Recipe
+  - buildUi(Catalog, Item, IconCacheService): void
+  - escapeHtml(String): String
+  - formatAmounts(Catalog, List<ItemAmount>): String
+   selectedRecipe: Recipe
+}
+class RecipeEditDialog {
+  - confirmed: boolean
+  - chooseFile(): void
+  - updatePreview(): void
+  - createMachinesPanel(): JPanel
+  - createItemAmountPanel(ItemAmountTableModel): JPanel
+  - onSave(): void
+  - buildUi(): void
+  - toItemAmounts(ItemAmountTableModel): List<ItemAmount>
+  - updateTabTitles(): void
+  - stopAllEditors(): void
+   confirmed: boolean
+}
+class RecipeMachineSpec {
+  - type: String
+  - multiplier: double
+  - id: UUID
+  + byId(UUID, double): RecipeMachineSpec
+  + byType(String, double): RecipeMachineSpec
+  + hashCode(): int
+  + equals(Object): boolean
+   multiplier: double
+   id: UUID
+   type: String
+   specificMachine: boolean
+   machineType: boolean
+}
+class RecipeManagerPanel {
+  - buildUi(): void
+  - applyFilter(): void
+  + refresh(): void
+  - formatAmounts(List<ItemAmount>): String
+  - onAdd(): void
+  - formatQty(double): String
+  - formatMachines(List<RecipeMachineSpec>): String
+  - onEdit(): void
+  - onDelete(): void
+   selectedRecipe: Recipe
+}
+class RecipeOption {
+  + toString(): String
+}
+class RecipeOverrideDialog {
+  - confirmed: boolean
+  - buildUi(UUID): void
+   overrides: Map<UUID, UUID>
+   confirmed: boolean
+}
+interface RecipeResolutionCallback << interface >> {
+  + nonInteractiveFirst(): RecipeResolutionCallback
+  + chooseOriginalRecipe(Item, List<Recipe>): Recipe
+  + confirmAlternativeRecipe(Item, List<Recipe>): Recipe
+}
+class RecipeResolver {
+  + isEligibleTarget(Catalog, UUID): boolean
+  + getEligibleTargetItems(Catalog): List<Item>
+  + resolve(Catalog, CalculationMode, Set<UUID>, Set<UUID>, Map<UUID, UUID>, RecipeResolutionCallback): ResolvedGraph
+}
+class RecipeTableModel {
+  + getColumnClass(int): Class<?>
+  + getColumnName(int): String
+  + getValueAt(int, int): Object
+   rowCount: int
+   columnCount: int
+}
+class RecursiveByproductTest {
+  ~ surplusByproductWithOtherExternalInputEmitsSurplusAsByproductOutput(): void
+  ~ partialOffsetAndByproductOutputToggle(): void
+  ~ selfSustainingLoopProducesInfoNoticeAndZeroExternalInput(): void
+  ~ positiveFeedbackWithoutExternalInputThrowsError(): void
+}
+class ResolvedGraph {
+  - activeRecipes: Set<Recipe>
+  - leafItemIds: Set<UUID>
+  - chosenRecipeByItem: Map<UUID, Recipe>
+   chosenRecipeByItem: Map<UUID, Recipe>
+   leafItemIds: Set<UUID>
+   activeRecipes: Set<Recipe>
+}
+class SavedPlan {
+  - planName: String
+  - catalogName: String
+  - result: ProductionPlanResult
+  - savedAt: Instant
+  - config: ProductionPlanConfig
+   result: ProductionPlanResult
+   config: ProductionPlanConfig
+   planName: String
+   savedAt: Instant
+   catalogName: String
+}
+class SearchState
+class SolverException
+class SolverNotice {
+  - level: Level
+  - message: String
+  + toString(): String
+   level: Level
+   message: String
+}
+class StepsTableModel {
+  - displayUnit: TimeUnit
+  + getNodeAt(int): ProductionNode
+  + setValueAt(Object, int, int): void
+  + getColumnName(int): String
+  + isCellEditable(int, int): boolean
+  + setData(Catalog, ProductionPlanResult, TimeUnit): void
+  + getColumnClass(int): Class<?>
+  + getValueAt(int, int): Object
+  - formatRates(List<RateEntry>): String
+  + findFirstRecyclableByproduct(ProductionNode): UUID
+   rowCount: int
+   displayUnit: TimeUnit
+   columnCount: int
+}
+class TargetOutputSolverTest {
+  ~ failsInTargetModeWhenLeafRawItemIsNotSupplied(): void
+  ~ rejectsIneligibleTargetsWithoutInputsOrRecipes(): void
+  ~ supportsMultipleTargetsAndCoProductRecipes(): void
+  ~ solvesMultiStepChainWithMachineSelectionAndInputlessRecipe(): void
+}
+enum TimeUnit << enumeration >> {
+  - label: String
+  + toPerSecond(double): double
+  + toString(): String
+  + values(): TimeUnit[]
+  + fromPerSecond(double): double
+  + valueOf(String): TimeUnit
+   label: String
+}
+class TreeNodeData {
+  - iconPath: String
+  - label: String
+  - recursiveTag: boolean
+  + toString(): String
+   recursiveTag: boolean
+   iconPath: String
+   label: String
+}
+class UiModelsTest {
+  ~ dependencyTreeStepsAndEdgesModelsPopulateAndConvertUnits(): void
+  ~ mainFrameInitializesCleanlyOnEdtWhenDisplayAvailable(): void
+}
+class UserInputsSummaryModel {
+  + getValueAt(int, int): Object
+  ~ setData(List<InputSummaryEntry>, TimeUnit): void
+  + getColumnName(int): String
+   rowCount: int
+   columnCount: int
+}
+class UuidAdapter {
+  + deserialize(JsonElement, Type, JsonDeserializationContext): UUID
+  + serialize(UUID, Type, JsonSerializationContext): JsonElement
+}
+class ValidationException
+
+AlternativeOnlyDialog        "1" *-[#595959,plain]-> "alternatives\n*" Recipe                       
+AutoOptimizer                "1" *-[#595959,plain]-> "solver\n1" ProductionSolver             
+ByproductAnalysisResult       +-[#820000,plain]-  ByproductAnalyzer            
+ByproductAnalysisResult      "1" *-[#595959,plain]-> "notices\n*" SolverNotice                 
+Catalog                      "1" *-[#595959,plain]-> "itemsById\n*" Item                         
+Catalog                      "1" *-[#595959,plain]-> "recipesById\n*" Recipe                       
+CatalogAdapter                +-[#820000,plain]-  GsonFactory                  
+CatalogService               "1" *-[#595959,plain]-> "catalog\n1" Catalog                      
+EdgeType                      +-[#820000,plain]-  FlowEdge                     
+EdgesTableModel              "1" *-[#595959,plain]-> "edges\n*" FlowEdge                     
+EdgesTableModel              "1" *-[#595959,plain]-> "displayUnit\n1" TimeUnit                     
+FlowEdge                     "1" *-[#595959,plain]-> "type\n1" EdgeType                     
+InputSummaryEntry             +-[#820000,plain]-  ProductionPlanResult         
+InstantAdapter                +-[#820000,plain]-  GsonFactory                  
+ItemAmountRow                "1" *-[#595959,plain]-> "item\n1" Item                         
+ItemAmountRow                 +-[#820000,plain]-  RecipeEditDialog             
+ItemAmountTableModel         "1" *-[#595959,plain]-> "rows\n*" ItemAmountRow                
+ItemAmountTableModel          +-[#820000,plain]-  RecipeEditDialog             
+ItemComboBoxRenderer         "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+ItemEditDialog               "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+ItemManagerPanel             "1" *-[#595959,plain]-> "catalogService\n1" CatalogService               
+ItemManagerPanel             "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+ItemManagerPanel             "1" *-[#595959,plain]-> "tableModel\n1" ItemTableModel               
+ItemTableCellRenderer         +-[#820000,plain]-  PlanConfigPanel              
+ItemTableModel               "1" *-[#595959,plain]-> "items\n*" Item                         
+ItemTableModel                +-[#820000,plain]-  ItemManagerPanel             
+Level                         +-[#820000,plain]-  SolverNotice                 
+Machine                       -[#000082,plain]-^  Item                         
+MachineEditDialog            "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+MachineManagerPanel          "1" *-[#595959,plain]-> "catalogService\n1" CatalogService               
+MachineManagerPanel          "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+MachineManagerPanel          "1" *-[#595959,plain]-> "tableModel\n1" MachineTableModel            
+MachineSpecRow                +-[#820000,plain]-  RecipeEditDialog             
+MachineSpecTableModel        "1" *-[#595959,plain]-> "rows\n*" MachineSpecRow               
+MachineSpecTableModel         +-[#820000,plain]-  RecipeEditDialog             
+MachineTableModel            "1" *-[#595959,plain]-> "machines\n*" Machine                      
+MachineTableModel             +-[#820000,plain]-  MachineManagerPanel          
+MachineTargetCellEditor       +-[#820000,plain]-  RecipeEditDialog             
+MachineTotal                  +-[#820000,plain]-  ProductionPlanResult         
+MachineTotalsModel           "1" *-[#595959,plain]-> "rows\n*" MachineTotal                 
+MachineTotalsModel            +-[#820000,plain]-  PlanResultPanel              
+MainFrame                    "1" *-[#595959,plain]-> "catalogRepository\n1" CatalogRepository            
+MainFrame                    "1" *-[#595959,plain]-> "catalogService\n1" CatalogService               
+MainFrame                    "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+MainFrame                    "1" *-[#595959,plain]-> "itemManagerPanel\n1" ItemManagerPanel             
+MainFrame                    "1" *-[#595959,plain]-> "machineManagerPanel\n1" MachineManagerPanel          
+MainFrame                    "1" *-[#595959,plain]-> "plannerPanel\n1" PlannerPanel                 
+MainFrame                    "1" *-[#595959,plain]-> "recipeManagerPanel\n1" RecipeManagerPanel           
+OverrideRow                  "1" *-[#595959,plain]-> "item\n1" Item                         
+OverrideRow                  "1" *-[#595959,plain]-> "recipes\n*" Recipe                       
+OverrideRow                   +-[#820000,plain]-  RecipeOverrideDialog         
+OverrideTableModel           "1" *-[#595959,plain]-> "rows\n*" OverrideRow                  
+OverrideTableModel            +-[#820000,plain]-  RecipeOverrideDialog         
+PlanConfigPanel              "1" *-[#595959,plain]-> "catalog\n1" Catalog                      
+PlanConfigPanel              "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+PlanConfigPanel              "1" *-[#595959,plain]-> "targetsModel\n1" RateTableModel               
+PlanResultPanel              "1" *-[#595959,plain]-> "catalog\n1" Catalog                      
+PlanResultPanel              "1" *-[#595959,plain]-> "edgesModel\n1" EdgesTableModel              
+PlanResultPanel              "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+PlanResultPanel              "1" *-[#595959,plain]-> "machineTotalsModel\n1" MachineTotalsModel           
+PlanResultPanel              "1" *-[#595959,plain]-> "currentResult\n1" ProductionPlanResult         
+PlanResultPanel              "1" *-[#595959,plain]-> "missingInputsModel\n1" RateSummaryModel             
+PlanResultPanel              "1" *-[#595959,plain]-> "stepsModel\n1" StepsTableModel              
+PlanResultPanel              "1" *-[#595959,plain]-> "displayUnit\n1" TimeUnit                     
+PlanResultPanel              "1" *-[#595959,plain]-> "userInputsModel\n1" UserInputsSummaryModel       
+PlannerPanel                 "1" *-[#595959,plain]-> "catalogService\n1" CatalogService               
+PlannerPanel                 "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+PlannerPanel                 "1" *-[#595959,plain]-> "configPanel\n1" PlanConfigPanel              
+PlannerPanel                 "1" *-[#595959,plain]-> "planRepository\n1" PlanRepository               
+PlannerPanel                 "1" *-[#595959,plain]-> "resultPanel\n1" PlanResultPanel              
+PlannerPanel                 "1" *-[#595959,plain]-> "lastSolvedConfig\n1" ProductionPlanConfig         
+PlannerPanel                 "1" *-[#595959,plain]-> "lastSolvedResult\n1" ProductionPlanResult         
+PlannerPanel                 "1" *-[#595959,plain]-> "solver\n1" ProductionSolver             
+ProductionNode               "1" *-[#595959,plain]-> "inputs\n*" RateEntry                    
+ProductionPlanConfig         "1" *-[#595959,plain]-> "mode\n1" CalculationMode              
+ProductionPlanConfig         "1" *-[#595959,plain]-> "inputs\n*" RateEntry                    
+ProductionPlanConfig         "1" *-[#595959,plain]-> "displayUnit\n1" TimeUnit                     
+ProductionPlanResult         "1" *-[#595959,plain]-> "mode\n1" CalculationMode              
+ProductionPlanResult         "1" *-[#595959,plain]-> "edges\n*" FlowEdge                     
+ProductionPlanResult         "1" *-[#595959,plain]-> "userInputs\n*" InputSummaryEntry            
+ProductionPlanResult         "1" *-[#595959,plain]-> "machineTotals\n*" MachineTotal                 
+ProductionPlanResult         "1" *-[#595959,plain]-> "nodes\n*" ProductionNode               
+ProductionPlanResult         "1" *-[#595959,plain]-> "calculatedMissingInputs\n*" RateEntry                    
+ProductionPlanResult         "1" *-[#595959,plain]-> "notices\n*" SolverNotice                 
+ProductionSolver             "1" *-[#595959,plain]-> "autoOptimizer\n1" AutoOptimizer                
+ProductionSolver             "1" *-[#595959,plain]-> "byproductAnalyzer\n1" ByproductAnalyzer            
+ProductionSolver             "1" *-[#595959,plain]-> "recipeResolver\n1" RecipeResolver               
+RateCellEditor                +-[#820000,plain]-  PlanConfigPanel              
+RateEntry                    "1" *-[#595959,plain]-> "unit\n1" TimeUnit                     
+RateRow                      "1" *-[#595959,plain]-> "item\n1" Item                         
+RateRow                       +-[#820000,plain]-  PlanConfigPanel              
+RateRow                      "1" *-[#595959,plain]-> "unit\n1" TimeUnit                     
+RateSummaryModel              +-[#820000,plain]-  PlanResultPanel              
+RateTableModel                +-[#820000,plain]-  PlanConfigPanel              
+RateTableModel               "1" *-[#595959,plain]-> "rows\n*" RateRow                      
+Recipe                       "1" *-[#595959,plain]-> "inputs\n*" ItemAmount                   
+Recipe                       "1" *-[#595959,plain]-> "machines\n*" RecipeMachineSpec            
+RecipeCellEditor              +-[#820000,plain]-  RecipeOverrideDialog         
+RecipeConflictDialog         "1" *-[#595959,plain]-> "candidates\n*" Recipe                       
+RecipeEditDialog             "1" *-[#595959,plain]-> "catalog\n1" Catalog                      
+RecipeEditDialog             "1" *-[#595959,plain]-> "catalogService\n1" CatalogService               
+RecipeEditDialog             "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+RecipeEditDialog             "1" *-[#595959,plain]-> "inputsModel\n1" ItemAmountTableModel         
+RecipeEditDialog             "1" *-[#595959,plain]-> "machineModel\n1" MachineSpecTableModel        
+RecipeEditDialog             "1" *-[#595959,plain]-> "existing\n1" Recipe                       
+RecipeManagerPanel           "1" *-[#595959,plain]-> "catalogService\n1" CatalogService               
+RecipeManagerPanel           "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+RecipeManagerPanel           "1" *-[#595959,plain]-> "tableModel\n1" RecipeTableModel             
+RecipeOption                 "1" *-[#595959,plain]-> "recipe\n1" Recipe                       
+RecipeOption                  +-[#820000,plain]-  RecipeOverrideDialog         
+RecipeOverrideDialog         "1" *-[#595959,plain]-> "catalog\n1" Catalog                      
+RecipeOverrideDialog         "1" *-[#595959,plain]-> "iconCache\n1" IconCacheService             
+RecipeOverrideDialog         "1" *-[#595959,plain]-> "tableModel\n1" OverrideTableModel           
+RecipeTableModel             "1" *-[#595959,plain]-> "recipes\n*" Recipe                       
+RecipeTableModel              +-[#820000,plain]-  RecipeManagerPanel           
+ResolvedGraph                "1" *-[#595959,plain]-> "chosenRecipeByItem\n*" Recipe                       
+ResolvedGraph                 +-[#820000,plain]-  RecipeResolver               
+SavedPlan                    "1" *-[#595959,plain]-> "config\n1" ProductionPlanConfig         
+SavedPlan                    "1" *-[#595959,plain]-> "result\n1" ProductionPlanResult         
+SearchState                   +-[#820000,plain]-  AutoOptimizer                
+SearchState                  "1" *-[#595959,plain]-> "bestResult\n1" ProductionPlanResult         
+SolverNotice                 "1" *-[#595959,plain]-> "level\n1" Level                        
+StepsTableModel              "1" *-[#595959,plain]-> "catalog\n1" Catalog                      
+StepsTableModel              "1" *-[#595959,plain]-> "nodes\n*" ProductionNode               
+StepsTableModel              "1" *-[#595959,plain]-> "result\n1" ProductionPlanResult         
+StepsTableModel              "1" *-[#595959,plain]-> "displayUnit\n1" TimeUnit                     
+TreeNodeData                  +-[#820000,plain]-  DependencyTreeModel          
+UserInputsSummaryModel       "1" *-[#595959,plain]-> "rows\n*" InputSummaryEntry            
+UserInputsSummaryModel        +-[#820000,plain]-  PlanResultPanel              
+UserInputsSummaryModel       "1" *-[#595959,plain]-> "unit\n1" TimeUnit                     
+UuidAdapter                   +-[#820000,plain]-  GsonFactory                  
+ValidationException           +-[#820000,plain]-  CatalogService               
+@enduml
